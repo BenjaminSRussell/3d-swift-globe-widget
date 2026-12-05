@@ -172,9 +172,7 @@ fn write_value(out: &mut String, v: &Value, depth: usize) {
         Value::String(s) => write_str(out, s),
         Value::Array(a) if a.is_empty() => {
             // Foundation quirk: an empty container pretty-prints as "[", blank line, indent, "]".
-            out.push_str("[
-
-");
+            out.push_str("[\n\n");
             pad(out, depth);
             out.push(']');
         }
@@ -189,9 +187,7 @@ fn write_value(out: &mut String, v: &Value, depth: usize) {
             out.push(']');
         }
         Value::Object(m) if m.is_empty() => {
-            out.push_str("{
-
-");
+            out.push_str("{\n\n");
             pad(out, depth);
             out.push('}');
         }
