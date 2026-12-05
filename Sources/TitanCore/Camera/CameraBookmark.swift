@@ -1,4 +1,5 @@
 import Foundation
+import TitanRustCore
 
 /// A saved camera framing (#5). `distanceMeters` is the eye distance from the centre point.
 public struct CameraBookmark: Codable, Hashable, Sendable, Identifiable {
@@ -124,24 +125,15 @@ public struct GlobeSession: Codable, Hashable, Sendable {
 
 /// Auto-fit: a camera framing that shows every coordinate (#3 "camera/auto-fit knobs").
 public enum CameraFraming {
-    /// Centre = normalized mean of the unit vectors; distance grows with the widest angular spread.
+    /// Centre = normalized mean of the unit vectors; distance grows with the widest angular spread (Rust core).
     public static func fit(
         _ coordinates: [GeoCoordinate],
         padding: Double = 1.3,
         minDistance: Double = 500_000,
         maxDistance: Double = 30_000_000
     ) -> (center: GeoCoordinate, distanceMeters: Double)? {
-        guard !coordinates.isEmpty else { return nil }
-        var sx = 0.0, sy = 0.0, sz = 0.0
-        for c in coordinates {
-            let p = GeoMath.cartesian(c)
-            sx += p.x; sy += p.y; sz += p.z
-        }
-        let mean = Cartesian3(x: sx, y: sy, z: sz)
-        // Points spread around the whole globe cancel out: fall back to the first point.
-        let center = mean.length < 1e-9 ? coordinates[0] : GeoMath.coordinate(mean)
-        let spread = coordinates.map { GeoMath.centralAngle(center, $0) }.max() ?? 0
-        let distance = spread * GeoMath.earthRadiusMeters * 2 * padding
-        return (center, min(maxDistance, max(minDistance, distance)))
+        guard let f = fitCamera(coords: coordinates.map(\.core), padding: padding,
+                                minDistance: minDistance, maxDistance: maxDistance) else { return nil }
+        return (GeoCoordinate(core: f.center), f.distanceMeters)
     }
 }

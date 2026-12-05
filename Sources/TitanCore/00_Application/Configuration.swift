@@ -1,5 +1,6 @@
 // Configuration.swift
 import Foundation
+import TitanRustCore
 
 /// Engine settings (#3). Value type, injected through `DependencyContainer`.
 /// Override at launch with environment variables (see README "Configuration").
@@ -49,10 +50,11 @@ public struct Configuration: Codable, Hashable, Sendable {
     /// `TITAN_DATA`, `TITAN_BOOKMARKS`, `TITAN_AUTOFIT` (0/1), `TITAN_ARC_SECONDS`
     public static func fromEnvironment(_ env: [String: String] = ProcessInfo.processInfo.environment) -> Configuration {
         var c = Configuration()
-        if let p = env["TITAN_DATA"], !p.isEmpty { c.dataPath = p }
-        if let p = env["TITAN_BOOKMARKS"], !p.isEmpty { c.bookmarksPath = p }
-        if let v = env["TITAN_AUTOFIT"] { c.autoFit.enabled = !["0", "false", "no", "off"].contains(v.lowercased()) }
-        if let v = env["TITAN_ARC_SECONDS"], let s = Double(v), s > 0 { c.arcs.animationSeconds = s }
+        let o = parseEnvOverrides(env: env)
+        if let p = o.dataPath { c.dataPath = p }
+        if let p = o.bookmarksPath { c.bookmarksPath = p }
+        if let v = o.autoFit { c.autoFit.enabled = v }
+        if let s = o.arcSeconds { c.arcs.animationSeconds = s }
         return c
     }
 
