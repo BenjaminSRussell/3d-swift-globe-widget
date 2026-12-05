@@ -170,7 +170,14 @@ fn write_value(out: &mut String, v: &Value, depth: usize) {
             _ => out.push_str(&swift_double(n.as_f64().unwrap_or(0.0))),
         },
         Value::String(s) => write_str(out, s),
-        Value::Array(a) if a.is_empty() => out.push_str("[]"),
+        Value::Array(a) if a.is_empty() => {
+            // Foundation quirk: an empty container pretty-prints as "[", blank line, indent, "]".
+            out.push_str("[
+
+");
+            pad(out, depth);
+            out.push(']');
+        }
         Value::Array(a) => {
             out.push_str("[\n");
             for (i, item) in a.iter().enumerate() {
@@ -181,7 +188,13 @@ fn write_value(out: &mut String, v: &Value, depth: usize) {
             pad(out, depth);
             out.push(']');
         }
-        Value::Object(m) if m.is_empty() => out.push_str("{}"),
+        Value::Object(m) if m.is_empty() => {
+            out.push_str("{
+
+");
+            pad(out, depth);
+            out.push('}');
+        }
         Value::Object(m) => {
             out.push_str("{\n");
             let mut keys: Vec<&String> = m.keys().collect();
