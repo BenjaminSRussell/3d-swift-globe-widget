@@ -83,6 +83,7 @@ jobs:
       - name: Build Rust core + UniFFI bindings
         run: export HOME=/root && . "$HOME/.cargo/env" && Tools/build_rust_core.sh
       - name: Test
+        shell: bash
         run: |
           set -o pipefail
           swift test 2>&1 | tail -n 60
