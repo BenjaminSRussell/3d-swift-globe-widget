@@ -6,3 +6,7 @@ DerivedData/
 .swiftpm/configuration/registries.json
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 .netrc
+target/
+.build-rust/
+Sources/TitanRustCore/titan_core.swift
+Sources/titan_coreFFI/include/titan_coreFFI.h

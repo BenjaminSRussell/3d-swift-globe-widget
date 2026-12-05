@@ -89,3 +89,24 @@ The HUD bars use `safeAreaInset` instead of fixed padding. The node detail panel
 
 ---
 *Powered by TitanCore*
+
+## Rust core (UniFFI)
+
+Geometry (`GeoMath`), camera framing, GeoJSON/native dataset parsing + validation + GeoJSON export and
+env-config parsing live in [`rust/titan-core`](rust/titan-core), exposed to Swift with UniFFI. Swift keeps the
+SwiftUI/MapKit shell and thin wrappers with unchanged public APIs.
+
+```bash
+Tools/build_rust_core.sh   # builds libtitan_core.a + generates Sources/TitanRustCore/titan_core.swift (git-ignored)
+swift build --build-tests && swift test
+xcodebuild build -scheme TitanEngine-Package -destination 'platform=macOS'
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo audit
+```
+
+Layout, template steps and rationale: see the README of `3d-swift-widget` (same structure: `rust/<core>`, `rust/uniffi-bindgen`,
+`Tools/build_rust_core.sh`, `<core>FFI` C target, generated Swift target, `Tests/*Parity*` with the original Swift in `Legacy/`).
+
+Parity (original Swift vs Rust, `Tests/TitanRustParityTests`): geometry, framing, 40-case loader corpus, GeoJSON export, validation, env config.
+Bookmark/session persistence (`rust/titan-core/src/persist.rs`) writes the same bytes as the old Swift `Codable` (`.prettyPrinted`+`.sortedKeys`+`.iso8601`, uppercase UUIDs, including Foundation's blank-line empty-array quirk); parity tests load files written by the old Swift code and compare byte-for-byte.
+NOT verified / not ported: MapKit visualizers and views (Swift shell); number-to-string cases in the loader corpus run on macOS only
+(swift-corelibs Foundation formats differ; Rust mirrors Apple's).
