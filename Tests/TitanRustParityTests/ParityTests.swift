@@ -184,7 +184,8 @@ final class ParityTests: XCTestCase {
                     GlobeDataset(nodes: [nodes[0], nodes[1]], edges: []), GlobeDataset(nodes: [nodes[2]], edges: []),
                     GlobeDataset(nodes: [nodes[0]], edges: [GlobeEdge(from: "x", to: "a")]), .empty]
         for ds in sets {
-            let l = Result { try LegacyGlobeDataLoader.validate(ds) }, r = Result { try GlobeDataLoader.validate(ds) }
+            let l = Result<Void, Error> { try LegacyGlobeDataLoader.validate(ds) }
+            let r = Result<Void, Error> { try GlobeDataLoader.validate(ds) }
             switch (l, r) {
             case (.success, .success): break
             case (.failure(let a), .failure(let b)): XCTAssertEqual(key(a), key(b))

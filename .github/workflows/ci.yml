@@ -78,9 +78,10 @@ jobs:
       - name: Install Rust
         run: |
           apt-get update && apt-get install -y curl build-essential
+          export HOME=/root
           curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
       - name: Build Rust core + UniFFI bindings
-        run: . "$HOME/.cargo/env" && Tools/build_rust_core.sh
+        run: export HOME=/root && . "$HOME/.cargo/env" && Tools/build_rust_core.sh
       - name: Test
         run: |
           set -o pipefail

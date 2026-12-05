@@ -1,4 +1,5 @@
 import Foundation
+@testable import TitanCore
 
 /// Spherical geometry used by the globe: projection, distances and arc sampling.
 enum LegacyGeoMath {

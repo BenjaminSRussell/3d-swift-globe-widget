@@ -1,4 +1,5 @@
 import Foundation
+@testable import TitanCore
 
 /// Auto-fit: a camera framing that shows every coordinate (#3 "camera/auto-fit knobs").
 enum LegacyCameraFraming {
