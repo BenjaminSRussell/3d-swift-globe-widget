@@ -34,6 +34,8 @@ public struct CameraBookmark: Codable, Hashable, Sendable, Identifiable {
 /// Persists bookmarks as JSON so they survive relaunch.
 /// Default location: `~/Library/Application Support/TitanEngine/bookmarks.json`
 /// (override with `Configuration.bookmarksPath` / `TITAN_BOOKMARKS`).
+/// Encoding/decoding (format-compatible with the former `Codable` files) runs in the Rust core;
+/// this type only does file I/O.
 public struct BookmarkStore: Sendable {
     public let fileURL: URL
 
@@ -50,13 +52,14 @@ public struct BookmarkStore: Sendable {
     /// Saved bookmarks, oldest first. A missing file is an empty list.
     public func load() throws -> [CameraBookmark] {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
-        return try GlobeSession.decoder.decode([CameraBookmark].self, from: Data(contentsOf: fileURL))
+        let data = try Data(contentsOf: fileURL)
+        return try wrapCore { try bookmarksDecode(data: data).map(CameraBookmark.init(core:)) }
     }
 
     /// Atomically replace the stored bookmarks
     public func save(_ bookmarks: [CameraBookmark]) throws {
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try GlobeSession.encoder.encode(bookmarks).write(to: fileURL, options: .atomic)
+        try bookmarksEncode(bookmarks: bookmarks.map(\.core)).write(to: fileURL, options: .atomic)
     }
 
     @discardableResult
@@ -69,22 +72,21 @@ public struct BookmarkStore: Sendable {
 
     @discardableResult
     public func remove(id: UUID) throws -> [CameraBookmark] {
-        let all = try load().filter { $0.id != id }
+        let all = bookmarksRemove(bookmarks: try load().map(\.core), id: id.uuidString).map(CameraBookmark.init(core:))
         try save(all)
         return all
     }
 
     @discardableResult
     public func rename(id: UUID, to name: String) throws -> [CameraBookmark] {
-        var all = try load()
-        if let i = all.firstIndex(where: { $0.id == id }) { all[i].name = name }
+        let all = bookmarksRename(bookmarks: try load().map(\.core), id: id.uuidString, name: name).map(CameraBookmark.init(core:))
         try save(all)
         return all
     }
 }
 
 /// Everything needed to restore a layout elsewhere: the GeoJSON-loadable dataset plus bookmarks (#5).
-/// Export with `GlobeSession.export`, import with `GlobeSession.importSession`.
+/// Export with `GlobeSession.export`, import with `GlobeSession.importSession` (Rust core).
 public struct GlobeSession: Codable, Hashable, Sendable {
     public static let currentVersion = 1
 
@@ -98,28 +100,42 @@ public struct GlobeSession: Codable, Hashable, Sendable {
         self.bookmarks = bookmarks
     }
 
-    static var encoder: JSONEncoder {
-        let e = JSONEncoder()
-        e.outputFormatting = [.prettyPrinted, .sortedKeys]
-        e.dateEncodingStrategy = .iso8601
-        return e
+    public func export() throws -> Data {
+        sessionExport(session: CoreSession(version: Int64(version), dataset: dataset.core, bookmarks: bookmarks.map(\.core)))
     }
-
-    static var decoder: JSONDecoder {
-        let d = JSONDecoder()
-        d.dateDecodingStrategy = .iso8601
-        return d
-    }
-
-    public func export() throws -> Data { try Self.encoder.encode(self) }
 
     public static func importSession(_ data: Data) throws -> GlobeSession {
-        let session = try decoder.decode(GlobeSession.self, from: data)
-        guard session.version <= currentVersion else {
-            throw GlobeDataError.unsupportedFormat("session version \(session.version)")
+        let s = try wrapCore { try sessionImport(data: data) }
+        return GlobeSession(dataset: GlobeDataset(core: s.dataset), bookmarks: s.bookmarks.map(CameraBookmark.init(core:)),
+                            version: Int(s.version))
+    }
+}
+
+extension CameraBookmark {
+    init(core b: CoreBookmark) {
+        self.init(id: UUID(uuidString: b.id) ?? UUID(), name: b.name,
+                  center: GeoCoordinate(latitude: b.latitude, longitude: b.longitude),
+                  distanceMeters: b.distanceMeters, pitch: b.pitch, heading: b.heading,
+                  createdAt: Date(timeIntervalSince1970: TimeInterval(b.createdAt)))
+    }
+
+    var core: CoreBookmark {
+        CoreBookmark(id: id.uuidString, name: name, latitude: center.latitude, longitude: center.longitude,
+                     distanceMeters: distanceMeters, pitch: pitch, heading: heading,
+                     createdAt: Int64(createdAt.timeIntervalSince1970.rounded(.down)))
+    }
+}
+
+/// Maps the Rust core's error to `GlobeDataError`.
+func wrapCore<T>(_ body: () throws -> T) throws -> T {
+    do { return try body() } catch let e as CoreGlobeError {
+        switch e {
+        case .UnsupportedFormat(let s): throw GlobeDataError.unsupportedFormat(s)
+        case .InvalidCoordinate(let id): throw GlobeDataError.invalidCoordinate(nodeID: id)
+        case .DuplicateNode(let id): throw GlobeDataError.duplicateNode(id)
+        case .UnknownEdgeEndpoint(let edge, let missing): throw GlobeDataError.unknownEdgeEndpoint(edge: edge, missing: missing)
+        case .Malformed(let s): throw GlobeDataError.malformed(s)
         }
-        try GlobeDataLoader.validate(session.dataset)
-        return session
     }
 }
 

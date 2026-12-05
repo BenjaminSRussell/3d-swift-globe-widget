@@ -5,5 +5,6 @@
 pub mod config;
 pub mod data;
 pub mod geo;
+pub mod persist;
 
 uniffi::setup_scaffolding!();
