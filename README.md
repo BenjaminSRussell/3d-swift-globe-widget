@@ -107,5 +107,6 @@ Layout, template steps and rationale: see the README of `3d-swift-widget` (same 
 `Tools/build_rust_core.sh`, `<core>FFI` C target, generated Swift target, `Tests/*Parity*` with the original Swift in `Legacy/`).
 
 Parity (original Swift vs Rust, `Tests/TitanRustParityTests`): geometry, framing, 40-case loader corpus, GeoJSON export, validation, env config.
-NOT verified / not ported: Codable bookmark/session persistence and MapKit visualizers (Swift shell); number-to-string cases in the loader corpus run on macOS only
+Bookmark/session persistence (`rust/titan-core/src/persist.rs`) writes the same bytes as the old Swift `Codable` (`.prettyPrinted`+`.sortedKeys`+`.iso8601`, uppercase UUIDs, including Foundation's blank-line empty-array quirk); parity tests load files written by the old Swift code and compare byte-for-byte.
+NOT verified / not ported: MapKit visualizers and views (Swift shell); number-to-string cases in the loader corpus run on macOS only
 (swift-corelibs Foundation formats differ; Rust mirrors Apple's).
